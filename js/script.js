@@ -31,12 +31,35 @@ document.addEventListener('DOMContentLoaded', () => {
     const exportCsvBtn = document.getElementById('export-csv');
     const exportTxtBtn = document.getElementById('export-txt');
 
+    const attackPasswordInput = document.getElementById('attack-password-input');
+    const useGeneratedBtn = document.getElementById('use-generated-btn');
+    const attackStartBtn = document.getElementById('attack-start-btn');
+    const attackStopBtn = document.getElementById('attack-stop-btn');
+    const attackClearLogBtn = document.getElementById('attack-clear-log-btn');
+    const attackStatus = document.getElementById('attack-status');
+    const attackCurrentGuess = document.getElementById('attack-current-guess');
+    const attackAttemptCount = document.getElementById('attack-attempt-count');
+    const attackElapsedTime = document.getElementById('attack-elapsed-time');
+    const attackRate = document.getElementById('attack-rate');
+    const attackRateNote = document.getElementById('attack-rate-note');
+    const attackLogOutput = document.getElementById('attack-log-output');
+
     const CHARS = {
         uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
         lowercase: 'abcdefghijklmnopqrstuvwxyz',
         numbers: '0123456789',
         symbols: '!@#$%^&*()_+~`|}{[]:;?><,./-='
     };
+    const ATTACK_KEYS = Array.from(new Set(`${CHARS.uppercase}${CHARS.lowercase}${CHARS.numbers}${CHARS.symbols}`.split('')));
+    const ATTACK_KEY_SET = new Set(ATTACK_KEYS);
+    const ATTACK_LOG_INTERVAL = 2000000n;
+    const ATTACK_UI_UPDATE_INTERVAL_MS = 120;
+    const ATTACK_MAX_LOG_ENTRIES = 120;
+    const INTEGER_FORMATTER = new Intl.NumberFormat('en-US');
+    const RATE_FORMATTER = new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
 
     const CONSONANTS = 'bcdfghjklmnpqrstvwxyz';
     const VOWELS = 'aeiou';
@@ -49,6 +72,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let history = loadHistory();
     let currentTheme = localStorage.getItem('passgen_theme') || 'pastel-blue';
     let copyResetTimer = null;
+    const attackState = {
+        running: false,
+        attempts: 0n,
+        guess: '',
+        elapsedMs: 0,
+        targetPassword: '',
+        worker: null,
+        stopMessage: ''
+    };
 
     init();
 
@@ -58,6 +90,9 @@ document.addEventListener('DOMContentLoaded', () => {
         updateLength(lengthSlider.value);
         setCopyState('idle');
         renderHistory();
+        resetAttackLog();
+        syncAttackMetrics();
+        setAttackRunningUi(false);
         generatePassword();
         setupEventListeners();
     }
@@ -93,6 +128,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         exportCsvBtn.addEventListener('click', exportHistoryCSV);
         exportTxtBtn.addEventListener('click', exportHistoryTXT);
+
+        useGeneratedBtn.addEventListener('click', importGeneratedPassword);
+        attackStartBtn.addEventListener('click', startAttackSimulation);
+        attackStopBtn.addEventListener('click', () => {
+            stopAttackSimulation('Simulation stopped before a match was found.');
+        });
+        attackClearLogBtn.addEventListener('click', resetAttackLog);
+        attackPasswordInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !attackStartBtn.disabled) {
+                startAttackSimulation();
+            }
+        });
     }
 
     function loadHistory() {
@@ -459,5 +506,268 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    }
+
+    function formatNumber(value) {
+        if (typeof value === 'bigint') {
+            return INTEGER_FORMATTER.format(value);
+        }
+
+        if (typeof value === 'string' && /^-?\d+$/.test(value)) {
+            return INTEGER_FORMATTER.format(BigInt(value));
+        }
+
+        return INTEGER_FORMATTER.format(value || 0);
+    }
+
+    function formatSeconds(milliseconds) {
+        return `${(milliseconds / 1000).toFixed(3)} s`;
+    }
+
+    function importGeneratedPassword() {
+        const generatedPassword = passwordOutput.value;
+
+        if (!generatedPassword) {
+            attackStatus.textContent = 'Generate a password first, then import it into the simulator.';
+            return;
+        }
+
+        attackPasswordInput.value = generatedPassword;
+        attackStatus.textContent = `Imported the current generated password (${generatedPassword.length} chars).`;
+    }
+
+    function syncAttackMetrics() {
+        attackCurrentGuess.textContent = attackState.guess || '-';
+        attackAttemptCount.textContent = formatNumber(attackState.attempts);
+        attackElapsedTime.textContent = formatSeconds(attackState.elapsedMs);
+        const rate = getAttackRateSnapshot(attackState.attempts, attackState.elapsedMs);
+        attackRate.textContent = `${formatRate(rate.perMs)} / ms`;
+        attackRateNote.textContent = `${formatRate(rate.perSecond)} / second`;
+    }
+
+    function getAttackRateSnapshot(attempts, elapsedMs) {
+        if (!elapsedMs || elapsedMs <= 0) {
+            return { perMs: 0, perSecond: 0 };
+        }
+
+        const attemptsNumber = Number(attempts);
+
+        if (!Number.isFinite(attemptsNumber)) {
+            return { perMs: 0, perSecond: 0 };
+        }
+
+        const perMs = attemptsNumber / elapsedMs;
+
+        return {
+            perMs,
+            perSecond: perMs * 1000
+        };
+    }
+
+    function formatRate(value) {
+        if (!Number.isFinite(value) || value <= 0) {
+            return '0.00';
+        }
+
+        if (value >= 1000) {
+            return INTEGER_FORMATTER.format(Math.round(value));
+        }
+
+        return RATE_FORMATTER.format(value);
+    }
+
+    function setAttackRunningUi(running) {
+        attackStartBtn.disabled = running;
+        attackStopBtn.disabled = !running;
+        attackPasswordInput.disabled = running;
+        useGeneratedBtn.disabled = running;
+    }
+
+    function resetAttackLog() {
+        attackLogOutput.innerHTML = '<p class="attack-log-placeholder">No attempts yet.</p>';
+    }
+
+    function appendAttackLog(message) {
+        const placeholder = attackLogOutput.querySelector('.attack-log-placeholder');
+
+        if (placeholder) {
+            placeholder.remove();
+        }
+
+        const entry = document.createElement('p');
+        entry.className = 'attack-log-entry';
+        entry.textContent = message;
+        attackLogOutput.prepend(entry);
+
+        while (attackLogOutput.children.length > ATTACK_MAX_LOG_ENTRIES) {
+            attackLogOutput.removeChild(attackLogOutput.lastElementChild);
+        }
+    }
+
+    function appendAttackLogs(logs) {
+        logs.forEach((entry) => {
+            appendAttackLog(`Attempt ${formatNumber(entry.attempts)}: ${entry.currentGuess}`);
+        });
+    }
+
+    function createAttackWorker() {
+        try {
+            return new Worker(new URL('js/attack-worker.js', window.location.href));
+        } catch (error) {
+            attackStatus.textContent = 'This browser could not start the attack worker.';
+            return null;
+        }
+    }
+
+    function cleanupAttackWorker() {
+        if (!attackState.worker) {
+            return;
+        }
+
+        attackState.worker.terminate();
+        attackState.worker = null;
+    }
+
+    function applyAttackPayload(payload) {
+        attackState.attempts = BigInt(payload.attempts);
+        attackState.guess = payload.currentGuess || '';
+        attackState.elapsedMs = payload.elapsedMs || 0;
+        syncAttackMetrics();
+
+        if (Array.isArray(payload.logs) && payload.logs.length > 0) {
+            appendAttackLogs(payload.logs);
+        }
+    }
+
+    function finalizeAttackSimulation(message) {
+        cleanupAttackWorker();
+        attackState.running = false;
+        attackState.stopMessage = '';
+        setAttackRunningUi(false);
+        syncAttackMetrics();
+
+        if (message) {
+            attackStatus.textContent = message;
+        }
+    }
+
+    function handleAttackWorkerMessage(event) {
+        const { type, payload } = event.data || {};
+
+        if (!type) {
+            return;
+        }
+
+        if (payload) {
+            applyAttackPayload(payload);
+        }
+
+        if (type === 'progress') {
+            attackStatus.textContent = `Worker enumerating fixed-order candidates for a ${attackState.targetPassword.length}-character password.`;
+            return;
+        }
+
+        if (type === 'complete') {
+            appendAttackLog(`Password matched: ${payload.currentGuess}`);
+            appendAttackLog(`Total attempts: ${formatNumber(payload.attempts)}`);
+            appendAttackLog(`Time taken: ${formatSeconds(payload.elapsedMs)}`);
+            finalizeAttackSimulation('Password matched. The deterministic brute-force simulation finished.');
+            return;
+        }
+
+        if (type === 'stopped') {
+            finalizeAttackSimulation(attackState.stopMessage || 'Simulation stopped before the target position was reached.');
+            return;
+        }
+
+        if (type === 'error') {
+            appendAttackLog(`Worker error: ${payload.message}`);
+            finalizeAttackSimulation(payload.message || 'The attack worker stopped unexpectedly.');
+        }
+    }
+
+    function resetAttackState() {
+        cleanupAttackWorker();
+
+        attackState.running = false;
+        attackState.attempts = 0n;
+        attackState.guess = '';
+        attackState.elapsedMs = 0;
+        attackState.targetPassword = '';
+        attackState.stopMessage = '';
+        syncAttackMetrics();
+        setAttackRunningUi(false);
+    }
+
+    function stopAttackSimulation(message) {
+        if (!attackState.running) {
+            if (message) {
+                attackStatus.textContent = message;
+            }
+
+            return;
+        }
+
+        attackState.stopMessage = message;
+        attackStatus.textContent = 'Stopping simulation...';
+        attackStopBtn.disabled = true;
+
+        if (attackState.worker) {
+            attackState.worker.postMessage({ type: 'stop' });
+            return;
+        }
+
+        finalizeAttackSimulation(message);
+    }
+
+    function startAttackSimulation() {
+        const password = attackPasswordInput.value;
+
+        if (!password) {
+            attackStatus.textContent = 'Enter a password before starting the simulation.';
+            attackPasswordInput.focus();
+            return;
+        }
+
+        const unsupportedChars = Array.from(new Set(password.split('').filter((char) => !ATTACK_KEY_SET.has(char))));
+
+        if (unsupportedChars.length > 0) {
+            attackStatus.textContent = `Unsupported characters: ${unsupportedChars.join(' ')}. Use letters, numbers, or generator symbols only.`;
+            attackPasswordInput.focus();
+            return;
+        }
+
+        const worker = createAttackWorker();
+
+        if (!worker) {
+            return;
+        }
+
+        resetAttackState();
+        resetAttackLog();
+
+        attackState.running = true;
+        attackState.worker = worker;
+        attackState.targetPassword = password;
+
+        worker.addEventListener('message', handleAttackWorkerMessage);
+        worker.addEventListener('error', () => {
+            finalizeAttackSimulation('The attack worker failed to start.');
+        });
+
+        setAttackRunningUi(true);
+        syncAttackMetrics();
+        attackStatus.textContent = `Simulation started. Worker enumerating fixed-order candidates for a ${password.length}-character password.`;
+        appendAttackLog(`Target accepted with ${password.length} character${password.length === 1 ? '' : 's'}.`);
+
+        worker.postMessage({
+            type: 'start',
+            payload: {
+                charset: ATTACK_KEYS,
+                targetPassword: password,
+                logInterval: ATTACK_LOG_INTERVAL.toString(),
+                uiUpdateMs: ATTACK_UI_UPDATE_INTERVAL_MS
+            }
+        });
     }
 });

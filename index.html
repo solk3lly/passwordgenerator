@@ -192,6 +192,101 @@
             <ul id="history-list" class="history-list" aria-label="Password history"></ul>
         </section>
     </section>
+
+    <section class="attack-lab corner-frame" aria-labelledby="attack-title">
+        <div class="attack-lab-shell">
+            <div class="attack-lab-head">
+                <div class="attack-lab-copy">
+                    <p class="section-kicker">Feature</p>
+                    <h2 id="attack-title">Attack Simulator</h2>
+                    <p class="attack-lab-text">Replay the original <code>passAttack</code> idea inside the site. The browser now enumerates exact-length candidates in a fixed order until it reaches the password you choose to test.</p>
+                </div>
+
+                <aside class="attack-lab-note" aria-label="Simulator note">
+                    <span class="meta-label">Lab Note</span>
+                    <p>Browser-only demo. A Web Worker runs a deterministic brute-force simulation so the page stays responsive while the search advances.</p>
+                </aside>
+            </div>
+
+            <div class="attack-grid">
+                <article class="attack-control-panel">
+                    <div class="panel-header panel-header--compact">
+                        <div>
+                            <p class="section-kicker">Controls</p>
+                            <h2>Target Setup</h2>
+                        </div>
+                        <span class="status-pill">Worker powered</span>
+                    </div>
+
+                    <div class="attack-field-group">
+                        <div class="attack-field-head">
+                            <label for="attack-password-input">Password to test</label>
+                            <button type="button" id="use-generated-btn" class="sm-btn">Use generated password</button>
+                        </div>
+                        <input
+                            type="text"
+                            id="attack-password-input"
+                            class="attack-input"
+                            autocomplete="off"
+                            spellcheck="false"
+                            maxlength="64"
+                            placeholder="Type a password or import the generated one"
+                            aria-label="Password to test in simulator"
+                        >
+                    </div>
+
+                    <div class="attack-actions">
+                        <button type="button" id="attack-start-btn" class="primary-btn">Start simulation</button>
+                        <button type="button" id="attack-stop-btn" class="secondary-btn" disabled>Stop</button>
+                        <button type="button" id="attack-clear-log-btn" class="sm-btn">Clear log</button>
+                    </div>
+
+                    <p id="attack-status" class="attack-status">Ready. The worker enumerates fixed-order candidates for the exact password length. Short targets finish quickly; generated 16+ character passwords are still enormous search spaces.</p>
+
+                    <div class="attack-log-footnote">
+                        <span class="meta-label">Logging</span>
+                        <p>Writes one sample every 2,000,000 attempts, throttles metric updates, and keeps only the latest samples in the log.</p>
+                    </div>
+                </article>
+
+                <div class="attack-display-stack">
+                    <section class="attack-metrics" aria-label="Attack simulator metrics">
+                        <article class="attack-metric-card">
+                            <span class="meta-label">Current Guess</span>
+                            <strong id="attack-current-guess">-</strong>
+                        </article>
+                        <article class="attack-metric-card">
+                            <span class="meta-label">Attempts</span>
+                            <strong id="attack-attempt-count">0</strong>
+                        </article>
+                        <article class="attack-metric-card">
+                            <span class="meta-label">Elapsed</span>
+                            <strong id="attack-elapsed-time">0.000 s</strong>
+                        </article>
+                        <article class="attack-metric-card attack-metric-card--speed">
+                            <span class="meta-label">Speed</span>
+                            <strong id="attack-rate">0.00 / ms</strong>
+                            <span id="attack-rate-note" class="attack-metric-note">0 / second</span>
+                        </article>
+                    </section>
+
+                    <article class="attack-log-panel">
+                        <div class="attack-log-header">
+                            <div>
+                                <p class="section-kicker">Live Feed</p>
+                                <h3>Attempt Log</h3>
+                            </div>
+                            <p>One sample every 2,000,000 attempts.</p>
+                        </div>
+
+                        <div id="attack-log-output" class="attack-log-output" aria-live="polite">
+                            <p class="attack-log-placeholder">No attempts yet.</p>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
 </main>
 
 <script src="js/script.js"></script>

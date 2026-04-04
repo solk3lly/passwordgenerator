@@ -1,10 +1,18 @@
-# Local-only project notes and agent files
+# Local-only notes, prompts, and agent config
 .impeccable.md
+.codex/
+.claude/
+.cursor/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
 
-# Environment and secret files
+# Environment files, secrets, and private data
 .env
 .env.*
 !.env.example
+.envrc
+*.local
 *.pem
 *.key
 *.crt
@@ -18,14 +26,20 @@ id_rsa
 id_rsa.pub
 id_ed25519
 id_ed25519.pub
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+secrets/
+private/
 
-# Dependency and package manager folders
+# Dependency folders
 node_modules/
 .pnpm-store/
 .npm/
 .yarn/
 
-# Build output and caches
+# Build output, coverage, caches, and temp files
 dist/
 build/
 coverage/

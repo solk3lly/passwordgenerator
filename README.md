@@ -1,91 +1,96 @@
 # Password Generator
 
-This is a browser-based password generator with a built-in attack simulator. The generator helps you make strong passwords quickly, and the simulator lets you see how a fixed-order brute-force search behaves against a password of the same length.
+This project is a browser-based password generator with a built-in attack simulator. The new version feels more like a small password lab than a single-button utility: you can generate passwords, review their strength, keep a short local history, switch accents, and run a deterministic brute-force demo from the same page.
 
-Everything runs on the client side. Your generated passwords, history, theme choice, and simulator inputs stay in your browser.
+Everything happens in the browser. Generated passwords, history, theme choice, and simulator input stay on the device you opened the page on.
 
-## What changed
+## What changed on the site
 
-The site is no longer just a simple password box.
+The older version was much simpler. This one adds a full control panel and a second feature area so the site is useful both as a generator and as a learning tool.
 
-It now includes:
+Here is what is different now:
 
-- A polished password generator with adjustable length, character-set toggles, ambiguous-character filtering, and an easy-to-say mode.
-- A live strength meter and summary cards so you can see what kind of password you are creating.
-- Local password history with CSV and TXT export.
-- A theme accent switcher for quick visual changes without changing the overall layout.
-- A built-in attack simulator that can test a typed password or import the password you just generated.
-- A deterministic brute-force worker that keeps the page responsive while showing attempts, elapsed time, current guess, speed, and sampled log entries.
+- A redesigned generator layout with a proper settings panel instead of a basic input flow.
+- Length controls from 4 to 64 characters.
+- Toggle switches for uppercase, lowercase, numbers, and symbols.
+- An `Exclude Ambiguous` option that removes confusing characters such as `O`, `0`, `l`, and `1`.
+- An `Easy to say` mode for pronounceable passwords.
+- A live strength meter and quick summary cards for length, mode, and character set.
+- Local password history with one-click reuse.
+- CSV and TXT export for that local history.
+- Accent theme buttons for quick visual changes.
+- A built-in attack simulator that can use a typed password or pull in the password you just generated.
+- A Web Worker powered brute-force demo that keeps the page responsive while attempts are being counted.
 
-## Generator features
+## Main features
 
-The generator section is made for quick daily use:
+### Password generator
 
-- Set the password length from 4 to 64 characters.
-- Turn uppercase, lowercase, numbers, and symbols on or off.
-- Remove ambiguous characters like `O`, `0`, `l`, and `1`.
-- Switch to `Easy to say` mode for pronounceable passwords.
-- Copy the generated password with one button.
-- Revisit recent passwords from local history.
-- Export history as CSV or TXT.
+The generator is built for quick everyday use:
 
-## Attack simulator features
+- Pick a password length with the slider or number field.
+- Turn character groups on or off depending on what you need.
+- Filter out ambiguous characters if readability matters.
+- Switch between `All chars` and `Easy to say`.
+- Copy the latest password with one button.
+- Reopen recent passwords from the local history list.
 
-The attack simulator is an educational tool. It does not connect to any external service and it does not attack anything outside the page.
+### Attack simulator
+
+The simulator is there for demonstration and learning. It does not target anything outside the page.
 
 It can:
 
-- Take a manual password input.
-- Pull in the current generated password with `Use generated password`.
-- Run the search inside a Web Worker so the UI stays responsive.
+- Accept a manual password input.
+- Import the currently generated password with `Use generated password`.
+- Enumerate exact-length candidates in a fixed order.
 - Show the current guess, total attempts, elapsed time, and live speed.
-- Sample the attempt log every 2,000,000 attempts instead of flooding the page.
-- Keep only the latest log samples so long runs do not bloat the DOM.
-
-The simulator uses deterministic brute-force enumeration for the exact password length. That means it walks through candidates in a fixed order instead of making random guesses.
+- Sample the log every 2,000,000 attempts so the interface does not get flooded.
+- Stop the run at any time.
 
 ## How to use it
 
 ### Generate a password
 
 1. Open the page.
-2. Adjust the length and character mix.
-3. Pick `All chars` or `Easy to say`.
-4. Click `Generate Password`.
-5. Copy it or save it in local history.
+2. Set the length you want.
+3. Choose the character mix.
+4. Decide whether you want `All chars` or `Easy to say`.
+5. Click `Generate Password`.
+6. Copy the result or leave it in local history for later.
 
-### Test the simulator
+### Run the simulator
 
-1. Type a password into the simulator, or click `Use generated password`.
+1. Type a password into the simulator field, or click `Use generated password`.
 2. Click `Start simulation`.
-3. Watch the attempts, elapsed time, current guess, and speed cards update.
-4. Stop the run any time with `Stop`.
+3. Watch the live metrics and sampled log entries update.
+4. Click `Stop` whenever you want to end the run.
 
-## Running it offline
+## Using it offline
 
-You can use the site offline on your own computer. The safest way is to run it from a small local server instead of opening `index.html` directly, because the attack simulator uses a Web Worker and some browsers restrict that on `file://` pages.
+You can run the site offline on your own computer, but do not open `index.html` straight from `file://` if you want the simulator to work reliably. The attack simulator uses a Web Worker, and many browsers place extra limits on workers when a page is opened directly from the filesystem.
+
+The easy fix is to serve the folder locally:
 
 ### Option 1: Python
 
-If Python is installed:
+If Python is installed, run this in the project folder:
 
 ```bash
 python -m http.server 4174
 ```
 
-Then open:
-
-```text
-http://127.0.0.1:4174
-```
+Then open [http://127.0.0.1:4174](http://127.0.0.1:4174).
 
 ### Option 2: VS Code Live Server
 
-If you use VS Code, you can open the folder and run it with a simple local server extension such as Live Server.
+If you use VS Code, open the folder and launch it with a lightweight static server extension such as Live Server.
 
-### Option 3: Any static file server
+### Option 3: Any other static server
 
-Any lightweight local static server works. The site does not need a database or a backend just to run.
+Any small local static server is fine. This project does not need a backend just to run.
+
+One small note: the interface uses web fonts from Google Fonts. If you are completely offline and those fonts are not cached yet, the page still works, but the browser will fall back to local fonts.
 
 ## Project structure
 
@@ -105,6 +110,6 @@ Any lightweight local static server works. The site does not need a database or 
 
 ## Notes
 
-- Password history is stored locally in your browser.
-- Theme choice is stored locally in your browser.
-- The attack simulator is for demonstration and learning, not practical password cracking.
+- Password history is stored locally in the browser.
+- Theme preference is stored locally in the browser.
+- The simulator is meant to explain search behavior, not to act as a real-world cracking tool.

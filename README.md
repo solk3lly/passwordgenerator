@@ -2,7 +2,7 @@
 
 This project is a browser-based password generator with a built-in attack simulator. The new version feels more like a small password lab than a single-button utility: you can generate passwords, review their strength, keep a short local history, switch accents, and run a deterministic brute-force demo from the same page.
 
-Everything happens in the browser. Generated passwords, history, theme choice, and simulator input stay on the device you opened the page on.
+Generation and simulation run in the browser. The page uses local assets and installed fonts. Password data stays in the browser unless you copy or export it.
 
 ## What changed on the site
 
@@ -20,7 +20,7 @@ Here is what is different now:
 - CSV and TXT export for that local history.
 - Accent theme buttons for quick visual changes.
 - A built-in attack simulator that can use a typed password or pull in the password you just generated.
-- A Web Worker powered brute-force demo that keeps the page responsive while attempts are being counted.
+- A Web Worker that advances the simulation in batches to keep the page responsive.
 
 ## Main features
 
@@ -35,6 +35,8 @@ The generator is built for quick everyday use:
 - Copy the latest password with one button.
 - Reopen recent passwords from the local history list.
 
+The strength meter estimates randomness from the selected alphabets and generation mode. Ratings are Weak below 40 bits, Medium from 40 bits, Strong from 64 bits, and Very Strong from 96 bits. Older history entries without generation information show Unknown. Tabs on the same site share recent history. If history storage is unavailable when the page opens, new history lasts until that page closes or reloads.
+
 ### Attack simulator
 
 The simulator is there for demonstration and learning. It does not target anything outside the page.
@@ -43,9 +45,9 @@ It can:
 
 - Accept a manual password input.
 - Import the currently generated password with `Use generated password`.
-- Enumerate exact-length candidates in a fixed order.
-- Show the current guess, total attempts, elapsed time, and live speed.
-- Sample the log every 2,000,000 attempts so the interface does not get flooded.
+- Calculate the target's position in the fixed order for candidates of the same length, then advance the position counter in batches.
+- Show the current candidate, simulated position, elapsed time, and simulated positions advanced per second. The rate describes the simulation.
+- Log a sample every 2,000,000 simulated positions.
 - Stop the run at any time.
 
 ## How to use it
@@ -74,23 +76,23 @@ The easy fix is to serve the folder locally:
 
 ### Option 1: Python
 
-If Python is installed, run this in the project folder:
+If Python 3 is installed, run this in the project folder:
 
 ```bash
-python -m http.server 4174
+python3 -m http.server --bind 127.0.0.1 4174
 ```
 
 Then open [http://127.0.0.1:4174](http://127.0.0.1:4174).
 
 ### Option 2: VS Code Live Server
 
-If you use VS Code, open the folder and launch it with a lightweight static server extension such as Live Server.
+If you use VS Code, bind your static server extension to loopback before starting it.
 
 ### Option 3: Any other static server
 
-Any small local static server is fine. This project does not need a backend just to run.
+Serve the page on loopback for local use. If you serve it to other machines, use HTTPS and a document root containing only `index.html`, `css/`, `icon/`, and `js/`.
 
-One small note: the interface uses web fonts from Google Fonts. If you are completely offline and those fonts are not cached yet, the page still works, but the browser will fall back to local fonts.
+One-click copy requires Clipboard API access, typically on HTTPS or loopback. If automatic copy is unavailable, the button selects the password for manual copying.
 
 ## Project structure
 
@@ -103,6 +105,7 @@ One small note: the interface uses web fonts from Google Fonts. If you are compl
 |   `-- one.svg
 |-- js/
 |   |-- attack-worker.js
+|   |-- password-history.js
 |   `-- script.js
 |-- index.html
 `-- LICENSE

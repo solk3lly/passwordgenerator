@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const generateBtn = document.getElementById('generate-btn');
     const passwordOutput = document.getElementById('password-output');
     const copyBtn = document.getElementById('copy-btn');
+    const copyStatus = document.getElementById('copy-status');
 
     const strengthBar = document.getElementById('strength-bar');
     const strengthText = document.getElementById('strength-text');
@@ -27,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeBtns = document.querySelectorAll('.theme-btn');
 
     const historyList = document.getElementById('history-list');
+    const historyStatus = document.getElementById('history-status');
     const clearHistoryBtn = document.getElementById('clear-history');
     const exportCsvBtn = document.getElementById('export-csv');
     const exportTxtBtn = document.getElementById('export-txt');
@@ -63,21 +65,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const CONSONANTS = 'bcdfghjklmnpqrstvwxyz';
     const VOWELS = 'aeiou';
-    const COPY_LABELS = {
-        idle: 'Copy password',
-        copied: 'Password copied',
-        failed: 'Copy failed'
+    const COPY_MESSAGES = {
+        idle: '',
+        copied: 'Password copied.',
+        failed: 'Automatic copy unavailable. The password is selected for manual copy.'
     };
 
-    let history = loadHistory();
-    let currentTheme = localStorage.getItem('passgen_theme') || 'pastel-blue';
+    let history = [];
+    const passwordHistory = createPasswordHistory(refreshHistory);
     let copyResetTimer = null;
     const attackState = {
         running: false,
         attempts: 0n,
         guess: '',
         elapsedMs: 0,
-        targetPassword: '',
         worker: null,
         stopMessage: ''
     };
@@ -85,24 +86,28 @@ document.addEventListener('DOMContentLoaded', () => {
     init();
 
     function init() {
-        applyTheme(currentTheme);
+        applyTheme(readTheme());
         syncModeAvailability();
         updateLength(lengthSlider.value);
-        setCopyState('idle');
         renderHistory();
         resetAttackLog();
         syncAttackMetrics();
         setAttackRunningUi(false);
-        generatePassword();
         setupEventListeners();
+        generatePassword();
     }
 
     function setupEventListeners() {
         lengthSlider.addEventListener('input', (event) => updateLength(event.target.value));
-        lengthNumber.addEventListener('input', (event) => updateLength(event.target.value));
+        lengthNumber.addEventListener('input', () => {
+            if (lengthNumber.validity.valid && lengthNumber.value !== '') {
+                syncLength(lengthNumber.valueAsNumber);
+            }
+        });
+        lengthNumber.addEventListener('blur', () => updateLength(lengthNumber.valueAsNumber));
 
         themeBtns.forEach((btn) => {
-            btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme')));
+            btn.addEventListener('click', () => selectTheme(btn.dataset.theme));
         });
 
         [includeUppercase, includeLowercase, includeNumbers, includeSymbols, excludeAmbiguous].forEach((control) => {
@@ -120,11 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
         generateBtn.addEventListener('click', generatePassword);
         copyBtn.addEventListener('click', copyPassword);
 
-        clearHistoryBtn.addEventListener('click', () => {
-            history = [];
-            saveHistory();
-            renderHistory();
-        });
+        clearHistoryBtn.addEventListener('click', () => updateHistory(() => []));
+        window.addEventListener('focus', refreshHistory);
 
         exportCsvBtn.addEventListener('click', exportHistoryCSV);
         exportTxtBtn.addEventListener('click', exportHistoryTXT);
@@ -132,9 +134,12 @@ document.addEventListener('DOMContentLoaded', () => {
         useGeneratedBtn.addEventListener('click', importGeneratedPassword);
         attackStartBtn.addEventListener('click', startAttackSimulation);
         attackStopBtn.addEventListener('click', () => {
-            stopAttackSimulation('Simulation stopped before a match was found.');
+            stopAttackSimulation('Simulation stopped before reaching the target position.');
         });
         attackClearLogBtn.addEventListener('click', resetAttackLog);
+        attackPasswordInput.addEventListener('input', () => {
+            attackPasswordInput.removeAttribute('aria-invalid');
+        });
         attackPasswordInput.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' && !attackStartBtn.disabled) {
                 startAttackSimulation();
@@ -142,26 +147,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function loadHistory() {
+    function readTheme() {
         try {
-            const stored = JSON.parse(localStorage.getItem('passgen_history')) || [];
-            return Array.isArray(stored) ? stored : [];
-        } catch (error) {
-            return [];
+            return localStorage.getItem('passgen_theme') || 'pastel-blue';
+        } catch {
+            return 'pastel-blue';
         }
     }
 
     function updateLength(value) {
-        let nextValue = parseInt(value, 10);
+        const length = Number.isFinite(Number(value)) ? Math.trunc(value) : Number(lengthSlider.value);
+        const boundedLength = Math.min(Number(lengthSlider.max), Math.max(Number(lengthSlider.min), length));
+        lengthNumber.value = boundedLength;
+        syncLength(boundedLength);
+    }
 
-        if (Number.isNaN(nextValue)) {
-            nextValue = parseInt(lengthSlider.value, 10) || 16;
-        }
-
-        nextValue = Math.min(64, Math.max(4, nextValue));
-
+    function syncLength(nextValue) {
         lengthSlider.value = nextValue;
-        lengthNumber.value = nextValue;
         lengthValDisplay.textContent = nextValue;
         lengthReadout.textContent = `${nextValue} chars`;
 
@@ -169,13 +171,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function applyTheme(theme) {
-        currentTheme = theme;
-        localStorage.setItem('passgen_theme', theme);
         document.documentElement.setAttribute('data-theme', theme);
 
         themeBtns.forEach((btn) => {
-            btn.classList.toggle('active', btn.getAttribute('data-theme') === theme);
+            const selected = btn.dataset.theme === theme;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
         });
+    }
+
+    function selectTheme(theme) {
+        applyTheme(theme);
+
+        try {
+            localStorage.setItem('passgen_theme', theme);
+        } catch {
+            // The selected theme still applies to this page.
+        }
     }
 
     function syncModeAvailability() {
@@ -243,22 +255,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function generatePassword() {
-        const length = parseInt(lengthSlider.value, 10);
+        const length = Number(lengthSlider.value);
         const noAmbiguous = excludeAmbiguous.checked;
-        const password = modeEasy.checked
+        const result = modeEasy.checked
             ? generateEasyPassword(length, noAmbiguous)
             : generateComplexPassword(length, noAmbiguous);
 
-        passwordOutput.value = password;
-        calculateStrength(password);
+        passwordOutput.value = result?.password ?? '';
+        showStrength(result);
+        setCopyState('idle');
 
-        if (!password) {
+        if (!result) {
             passwordOutput.placeholder = 'Select options and generate again';
             return;
         }
 
         passwordOutput.placeholder = 'Generate a password';
-        addToHistory(password);
+        addToHistory(result);
     }
 
     function generateComplexPassword(length, noAmbiguous) {
@@ -274,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!chars) {
-            return '';
+            return null;
         }
 
         let password = '';
@@ -285,7 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
             password += chars[randomValues[index] % chars.length];
         }
 
-        return password;
+        return { password, strengthBits: length * bitsPerDraw(chars.length) };
     }
 
     function generateEasyPassword(length, noAmbiguous) {
@@ -293,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const useLowercase = includeLowercase.checked;
 
         if (!useUppercase && !useLowercase) {
-            return '';
+            return null;
         }
 
         let consonants = CONSONANTS;
@@ -305,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!consonants || !vowels) {
-            return '';
+            return null;
         }
 
         let password = '';
@@ -326,44 +339,38 @@ document.addEventListener('DOMContentLoaded', () => {
             password += char;
         }
 
-        return password;
+        const consonantCount = Math.ceil(length / 2);
+        const vowelCount = Math.floor(length / 2);
+        const caseBits = useUppercase && useLowercase ? length : 0;
+        const strengthBits = consonantCount * bitsPerDraw(consonants.length)
+            + vowelCount * bitsPerDraw(vowels.length) + caseBits;
+
+        return { password, strengthBits };
     }
 
-    function calculateStrength(password) {
-        if (!password) {
-            strengthText.textContent = '-';
-            strengthBar.className = 'strength-bar-fill';
-            strengthBar.style.width = '0%';
-            return;
-        }
+    function bitsPerDraw(alphabetSize) {
+        const outcomes = 2 ** 32;
+        const mostLikelyCharacterCount = Math.ceil(outcomes / alphabetSize);
+        return Math.log2(outcomes / mostLikelyCharacterCount);
+    }
 
-        let strength = 0;
-
-        if (password.length >= 8) strength += 1;
-        if (password.length >= 12) strength += 1;
-        if (password.length >= 16) strength += 1;
-        if (/[A-Z]/.test(password)) strength += 1;
-        if (/[0-9]/.test(password)) strength += 1;
-        if (/[^A-Za-z0-9]/.test(password)) strength += 1;
-
-        let score = 1;
-
-        if (strength < 3) score = 1;
-        else if (strength < 5) score = 2;
-        else if (strength < 6) score = 3;
-        else score = 4;
-
+    function showStrength(result) {
         strengthBar.className = 'strength-bar-fill';
+        strengthBar.style.width = '0%';
 
-        if (score === 1) {
+        const bits = result?.strengthBits;
+
+        if (!Number.isFinite(bits)) {
+            strengthText.textContent = result ? 'Unknown' : '-';
+        } else if (bits < 40) {
             strengthText.textContent = 'Weak';
             strengthBar.classList.add('strength-weak');
             strengthBar.style.width = '25%';
-        } else if (score === 2) {
+        } else if (bits < 64) {
             strengthText.textContent = 'Medium';
             strengthBar.classList.add('strength-medium');
             strengthBar.style.width = '50%';
-        } else if (score === 3) {
+        } else if (bits < 96) {
             strengthText.textContent = 'Strong';
             strengthBar.classList.add('strength-strong');
             strengthBar.style.width = '75%';
@@ -374,30 +381,47 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function addToHistory(password) {
-        if (!password) {
-            return;
-        }
-
-        if (history.length > 0 && history[0].password === password) {
-            return;
-        }
-
-        history.unshift({
-            password,
+    function addToHistory(result) {
+        const entry = {
+            ...result,
             timestamp: new Date().toLocaleTimeString()
+        };
+
+        updateHistory((entries) => {
+            if (entries[0]?.password === entry.password && entries[0].strengthBits === entry.strengthBits) {
+                return entries;
+            }
+            return [entry, ...entries.slice(0, 9)];
         });
-
-        if (history.length > 10) {
-            history = history.slice(0, 10);
-        }
-
-        saveHistory();
-        renderHistory();
     }
 
-    function saveHistory() {
-        localStorage.setItem('passgen_history', JSON.stringify(history));
+    async function updateHistory(update) {
+        try {
+            displayHistory(await passwordHistory.update(update));
+        } catch {
+            historyStatus.textContent = 'Could not update saved history.';
+        }
+    }
+
+    async function refreshHistory() {
+        try {
+            const records = await passwordHistory.read();
+            displayHistory(records);
+            return records.entries;
+        } catch {
+            historyStatus.textContent = 'Could not read saved history.';
+            return [];
+        }
+    }
+
+    function displayHistory({ entries, persistent }) {
+        const message = persistent ? '' : 'Browser storage is unavailable. History lasts until this page is closed or reloaded.';
+        if (historyStatus.textContent !== message) historyStatus.textContent = message;
+
+        if (JSON.stringify(history) !== JSON.stringify(entries)) {
+            history = entries;
+            renderHistory();
+        }
     }
 
     function renderHistory() {
@@ -411,9 +435,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        history.forEach((item) => {
+        history.forEach((item, index) => {
             const li = document.createElement('li');
-            li.className = 'history-item';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'history-item';
+            button.setAttribute('aria-label', `Reuse and copy password ${index + 1}, saved at ${item.timestamp}`);
             const passwordSpan = document.createElement('span');
             passwordSpan.className = 'history-pass';
             passwordSpan.textContent = item.password;
@@ -422,90 +449,95 @@ document.addEventListener('DOMContentLoaded', () => {
             timeSpan.className = 'history-time';
             timeSpan.textContent = item.timestamp;
 
-            li.appendChild(passwordSpan);
-            li.appendChild(timeSpan);
+            button.append(passwordSpan, timeSpan);
 
-            li.addEventListener('click', () => {
+            button.addEventListener('click', () => {
                 passwordOutput.value = item.password;
-                calculateStrength(item.password);
+                showStrength(item);
                 copyPassword();
             });
 
+            li.appendChild(button);
             historyList.appendChild(li);
         });
     }
 
-    function copyPassword() {
+    async function copyPassword() {
         const password = passwordOutput.value;
 
         if (!password) {
             return;
         }
 
-        navigator.clipboard.writeText(password).then(() => {
-            setCopyState('copied');
-        }).catch(() => {
-            setCopyState('failed');
-        });
+        let copied = false;
+
+        try {
+            const clipboard = navigator.clipboard;
+            if (clipboard?.writeText) {
+                await clipboard.writeText(password);
+                copied = true;
+            }
+        } catch {
+            // A denied clipboard write uses the same fallback as a missing API.
+        }
+
+        if (passwordOutput.value !== password) return;
+
+        if (!copied) {
+            passwordOutput.focus();
+            passwordOutput.select();
+        }
+
+        setCopyState(copied ? 'copied' : 'failed');
     }
 
     function setCopyState(state) {
         if (copyResetTimer) {
             window.clearTimeout(copyResetTimer);
+            copyResetTimer = null;
         }
 
         copyBtn.dataset.copyState = state;
-        copyBtn.setAttribute('aria-label', COPY_LABELS[state]);
-        copyBtn.setAttribute('title', COPY_LABELS[state]);
+        copyStatus.textContent = COPY_MESSAGES[state];
 
-        if (state !== 'idle') {
-            copyResetTimer = window.setTimeout(() => {
-                copyBtn.dataset.copyState = 'idle';
-                copyBtn.setAttribute('aria-label', COPY_LABELS.idle);
-                copyBtn.setAttribute('title', COPY_LABELS.idle);
-                copyResetTimer = null;
-            }, 1200);
+        if (state === 'copied') {
+            copyResetTimer = window.setTimeout(() => setCopyState('idle'), 1200);
         }
     }
 
-    function exportHistoryCSV() {
-        if (history.length === 0) {
-            return;
-        }
+    async function exportHistoryCSV() {
+        const entries = await refreshHistory();
+        if (entries.length === 0) return;
 
-        let csvContent = 'data:text/csv;charset=utf-8,Password,Timestamp\n';
-
-        history.forEach((item) => {
-            csvContent += `"${item.password}","${item.timestamp}"\n`;
-        });
-
-        downloadData(csvContent, 'password_history.csv');
+        const rows = entries.map(({ password, timestamp }) => [password, timestamp]
+            .map((field) => `"${field.replace(/"/g, '""')}"`).join(','));
+        const content = ['Password,Timestamp', ...rows, ''].join('\r\n');
+        downloadData(content, 'text/csv;charset=utf-8', 'password_history.csv');
     }
 
-    function exportHistoryTXT() {
-        if (history.length === 0) {
-            return;
-        }
+    async function exportHistoryTXT() {
+        const entries = await refreshHistory();
+        if (entries.length === 0) return;
 
-        let txtContent = 'data:text/plain;charset=utf-8,Password History\n\n';
-
-        history.forEach((item) => {
-            txtContent += `[${item.timestamp}] ${item.password}\n`;
-        });
-
-        downloadData(txtContent, 'password_history.txt');
+        const rows = entries.map(({ password, timestamp }) => `[${timestamp}] ${password}`);
+        const content = ['Password History', '', ...rows, ''].join('\n');
+        downloadData(content, 'text/plain;charset=utf-8', 'password_history.txt');
     }
 
-    function downloadData(content, fileName) {
-        const encodedUri = encodeURI(content);
+    function downloadData(content, type, fileName) {
+        const url = URL.createObjectURL(new Blob([content], { type }));
         const link = document.createElement('a');
 
-        link.setAttribute('href', encodedUri);
-        link.setAttribute('download', fileName);
+        link.href = url;
+        link.download = fileName;
 
         document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        try {
+            link.click();
+        } finally {
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
     }
 
     function formatNumber(value) {
@@ -542,7 +574,7 @@ document.addEventListener('DOMContentLoaded', () => {
         attackElapsedTime.textContent = formatSeconds(attackState.elapsedMs);
         const rate = getAttackRateSnapshot(attackState.attempts, attackState.elapsedMs);
         attackRate.textContent = `${formatRate(rate.perMs)} / ms`;
-        attackRateNote.textContent = `${formatRate(rate.perSecond)} / second`;
+        attackRateNote.textContent = `${formatRate(rate.perSecond)} positions / second`;
     }
 
     function getAttackRateSnapshot(attempts, elapsedMs) {
@@ -584,7 +616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function resetAttackLog() {
-        attackLogOutput.innerHTML = '<p class="attack-log-placeholder">No attempts yet.</p>';
+        attackLogOutput.innerHTML = '<p class="attack-log-placeholder">No samples yet.</p>';
     }
 
     function appendAttackLog(message) {
@@ -606,7 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function appendAttackLogs(logs) {
         logs.forEach((entry) => {
-            appendAttackLog(`Attempt ${formatNumber(entry.attempts)}: ${entry.currentGuess}`);
+            appendAttackLog(`Position ${formatNumber(entry.attempts)}: ${entry.currentGuess}`);
         });
     }
 
@@ -662,16 +694,11 @@ document.addEventListener('DOMContentLoaded', () => {
             applyAttackPayload(payload);
         }
 
-        if (type === 'progress') {
-            attackStatus.textContent = `Worker enumerating fixed-order candidates for a ${attackState.targetPassword.length}-character password.`;
-            return;
-        }
-
         if (type === 'complete') {
-            appendAttackLog(`Password matched: ${payload.currentGuess}`);
-            appendAttackLog(`Total attempts: ${formatNumber(payload.attempts)}`);
+            appendAttackLog(`Target reached: ${payload.currentGuess}`);
+            appendAttackLog(`Target position: ${formatNumber(payload.attempts)}`);
             appendAttackLog(`Time taken: ${formatSeconds(payload.elapsedMs)}`);
-            finalizeAttackSimulation('Password matched. The deterministic brute-force simulation finished.');
+            finalizeAttackSimulation('Simulation complete. The target position was reached.');
             return;
         }
 
@@ -693,7 +720,6 @@ document.addEventListener('DOMContentLoaded', () => {
         attackState.attempts = 0n;
         attackState.guess = '';
         attackState.elapsedMs = 0;
-        attackState.targetPassword = '';
         attackState.stopMessage = '';
         syncAttackMetrics();
         setAttackRunningUi(false);
@@ -724,6 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const password = attackPasswordInput.value;
 
         if (!password) {
+            attackPasswordInput.setAttribute('aria-invalid', 'true');
             attackStatus.textContent = 'Enter a password before starting the simulation.';
             attackPasswordInput.focus();
             return;
@@ -732,11 +759,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const unsupportedChars = Array.from(new Set(password.split('').filter((char) => !ATTACK_KEY_SET.has(char))));
 
         if (unsupportedChars.length > 0) {
+            attackPasswordInput.setAttribute('aria-invalid', 'true');
             attackStatus.textContent = `Unsupported characters: ${unsupportedChars.join(' ')}. Use letters, numbers, or generator symbols only.`;
             attackPasswordInput.focus();
             return;
         }
 
+        attackPasswordInput.removeAttribute('aria-invalid');
         const worker = createAttackWorker();
 
         if (!worker) {
@@ -748,7 +777,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         attackState.running = true;
         attackState.worker = worker;
-        attackState.targetPassword = password;
 
         worker.addEventListener('message', handleAttackWorkerMessage);
         worker.addEventListener('error', () => {
@@ -757,7 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         setAttackRunningUi(true);
         syncAttackMetrics();
-        attackStatus.textContent = `Simulation started. Worker enumerating fixed-order candidates for a ${password.length}-character password.`;
+        attackStatus.textContent = `Simulation started for a ${password.length}-character target.`;
         appendAttackLog(`Target accepted with ${password.length} character${password.length === 1 ? '' : 's'}.`);
 
         worker.postMessage({

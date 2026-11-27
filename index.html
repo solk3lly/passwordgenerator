@@ -1,294 +1,252 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-type="software">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Generate passwords in your browser, choose the character mix, and check the estimated strength.">
+    <meta name="page-type" content="software">
+    <meta name="site-kind" content="software">
+    <meta property="og:title" content="Password Generator">
+    <meta property="og:description" content="Generate passwords in your browser and choose the characters they use.">
+    <meta property="og:type" content="website">
     <title>Password Generator</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="icon/one.svg">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<main id="app">
-    <section class="hero-band corner-frame">
-        <div class="hero-copy">
-            <p class="eyebrow">Client-side page</p>
-            <h1>Password Generator</h1>
-            <p class="hero-text">Craft passwords instantly with pronounceable mode, live strength feedback, and export-ready history.</p>
+    <a href="#app" class="skip-link">Skip to generator</a>
+    <header class="site-header">
+        <div class="wrap header-inner">
+            <a class="wordmark" href="#app">
+                <span class="brand-mark" aria-hidden="true"></span>
+                Password Generator
+            </a>
+            <nav class="section-nav" aria-label="Workspace">
+                <a href="#generator">Generator</a>
+                <a href="#history">History</a>
+                <a href="#simulator">Simulator</a>
+            </nav>
         </div>
+    </header>
 
-        <div class="hero-meta">
-            <div class="hero-note">
-                <span class="meta-label">Security</span>
-                <p>Everything runs locally in this tab. Nothing is sent anywhere.</p>
+    <main id="app" class="wrap" tabindex="-1">
+        <div class="intro">
+            <div>
+                <h1>Password Generator</h1>
+                <p>Choose a character mix and generate a password in your browser.</p>
             </div>
-
-            <div class="theme-panel" role="group" aria-label="Color theme">
-                <span class="meta-label">Accent</span>
+            <div class="theme-panel" role="group" aria-labelledby="theme-label">
+                <span id="theme-label">Accent</span>
                 <div class="theme-options">
-                    <button type="button" class="theme-btn" data-theme="pastel-blue" title="Blue" aria-label="Blue accent"></button>
-                    <button type="button" class="theme-btn" data-theme="pastel-pink" title="Pink" aria-label="Pink accent"></button>
-                    <button type="button" class="theme-btn" data-theme="pastel-green" title="Green" aria-label="Green accent"></button>
-                    <button type="button" class="theme-btn" data-theme="pastel-purple" title="Purple" aria-label="Purple accent"></button>
-                    <button type="button" class="theme-btn" data-theme="pastel-yellow" title="Yellow" aria-label="Yellow accent"></button>
-                    <button type="button" class="theme-btn" data-theme="pastel-peach" title="Peach" aria-label="Peach accent"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-blue" title="Blue" aria-label="Blue accent" aria-pressed="true"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-pink" title="Pink" aria-label="Pink accent" aria-pressed="false"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-green" title="Green" aria-label="Green accent" aria-pressed="false"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-purple" title="Purple" aria-label="Purple accent" aria-pressed="false"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-yellow" title="Yellow" aria-label="Yellow accent" aria-pressed="false"></button>
+                    <button type="button" class="theme-btn" data-theme="pastel-peach" title="Peach" aria-label="Peach accent" aria-pressed="false"></button>
                 </div>
             </div>
         </div>
-    </section>
 
-    <section class="workspace-grid">
-        <article class="vault-panel corner-frame">
-            <div class="panel-header">
-                <div>
-                    <p class="section-kicker">Generator</p>
-                    <h2>Password Vault</h2>
+        <section id="generator" class="generator-grid" aria-label="Generator">
+            <article class="result-panel" aria-labelledby="result-title">
+                <div class="result-head">
+                    <h2 id="result-title">Generated password</h2>
+                    <span class="local-note"><span class="lock-icon" aria-hidden="true"></span> Runs in your browser</span>
                 </div>
-                <span class="status-pill">Browser-only</span>
-            </div>
 
-            <div class="password-display-container">
-                <input
-                    type="text"
-                    id="password-output"
-                    readonly
-                    spellcheck="false"
-                    placeholder="Generate a password"
-                    aria-label="Generated password"
-                >
-                <button type="button" id="copy-btn" class="secondary-btn" aria-label="Copy password" title="Copy password" data-copy-state="idle">
-                    <img src="icon/copy-password.svg" class="copy-btn-icon" alt="" aria-hidden="true">
+                <div class="password-stage">
+                    <div class="password-display">
+                        <input type="text" id="password-output" readonly spellcheck="false"
+                            placeholder="Generate a password" aria-labelledby="result-title">
+                        <button type="button" id="copy-btn" class="button button-outline copy-button"
+                            aria-label="Copy password" title="Copy password" data-copy-state="idle">
+                            <span class="copy-icon" aria-hidden="true"></span>
+                            Copy
+                        </button>
+                    </div>
+                </div>
+                <p id="copy-status" class="feedback" role="status"></p>
+
+                <div class="strength">
+                    <div class="strength-heading">
+                        <span>Estimated strength</span>
+                        <strong id="strength-text">-</strong>
+                    </div>
+                    <div class="strength-meter" aria-hidden="true">
+                        <div id="strength-bar" class="strength-bar-fill"></div>
+                    </div>
+                </div>
+
+                <div class="summary">
+                    <h3>Current settings</h3>
+                    <dl class="summary-grid">
+                        <div>
+                            <dt>Length</dt>
+                            <dd id="summary-length">16</dd>
+                        </div>
+                        <div>
+                            <dt>Mode</dt>
+                            <dd id="summary-mode">All chars</dd>
+                        </div>
+                        <div>
+                            <dt>Character set</dt>
+                            <dd id="summary-charset">Uppercase, lowercase, numbers, symbols</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <button type="button" id="generate-btn" class="button button-primary generate-button">
+                    <span aria-hidden="true" class="generate-icon">↻</span>
+                    Generate password
                 </button>
-            </div>
+            </article>
 
-            <div class="strength-row">
-                <div class="strength-heading">
-                    <span class="meta-label">Strength</span>
-                    <strong id="strength-text">-</strong>
-                </div>
-                <div class="strength-bar-bg" aria-hidden="true">
-                    <div id="strength-bar" class="strength-bar-fill"></div>
-                </div>
-            </div>
+            <section class="settings-panel" aria-labelledby="settings-title">
+                <h2 id="settings-title">Generator settings</h2>
 
-            <div class="quick-metrics">
-                <div class="metric-card">
-                    <span class="meta-label">Length</span>
-                    <strong id="summary-length">16</strong>
+                <div class="settings-group">
+                    <div class="setting-head">
+                        <label for="length-slider">Password length</label>
+                        <strong id="length-readout">16 chars</strong>
+                    </div>
+                    <div class="length-controls">
+                        <div class="range-field">
+                            <input type="range" id="length-slider" min="4" max="64" value="16">
+                            <div class="range-endpoints" aria-hidden="true"><span>4</span><span>64</span></div>
+                        </div>
+                        <input type="number" id="length-number" min="4" max="64" value="16" aria-label="Password length">
+                    </div>
+                    <span id="length-val" class="visually-hidden">16</span>
                 </div>
-                <div class="metric-card">
-                    <span class="meta-label">Mode</span>
-                    <strong id="summary-mode">All chars</strong>
-                </div>
-                <div class="metric-card metric-card--wide">
-                    <span class="meta-label">Set</span>
-                    <strong id="summary-charset">Uppercase, lowercase, numbers, symbols</strong>
-                </div>
-            </div>
 
-            <div class="action-row">
-                <button type="button" id="generate-btn" class="primary-btn">Generate Password</button>
-                <p class="action-caption">Refresh the result whenever you change the mix.</p>
-            </div>
-        </article>
+                <div class="settings-group">
+                    <div class="setting-head">
+                        <span id="include-label">Character mix</span>
+                        <span class="hint" id="include-hint">Choose at least one set.</span>
+                    </div>
+                    <div class="character-grid" role="group" aria-labelledby="include-label" aria-describedby="include-hint">
+                        <label class="character-choice">
+                            <input type="checkbox" id="include-uppercase" checked>
+                            <span>Uppercase</span><span class="character-example">A-Z</span>
+                        </label>
+                        <label class="character-choice">
+                            <input type="checkbox" id="include-lowercase" checked>
+                            <span>Lowercase</span><span class="character-example">a-z</span>
+                        </label>
+                        <label class="character-choice">
+                            <input type="checkbox" id="include-numbers" checked>
+                            <span>Numbers</span><span class="character-example">0-9</span>
+                        </label>
+                        <label class="character-choice">
+                            <input type="checkbox" id="include-symbols" checked>
+                            <span>Symbols</span><span class="character-example">! @ #</span>
+                        </label>
+                    </div>
+                    <label class="ambiguous-choice">
+                        <input type="checkbox" id="exclude-ambiguous" aria-describedby="ambiguous-hint">
+                        <span>Exclude similar characters</span>
+                        <span id="ambiguous-hint" class="hint">Such as O and 0</span>
+                    </label>
+                </div>
 
-        <aside class="control-panel corner-frame">
-            <div class="panel-header panel-header--compact">
+                <div class="settings-group">
+                    <div class="setting-head"><span id="mode-label">Generation mode</span></div>
+                    <div class="mode-selector" role="group" aria-labelledby="mode-label" aria-describedby="mode-hint">
+                        <input type="radio" name="mode" id="mode-all" value="all" checked>
+                        <label for="mode-all">All chars</label>
+                        <input type="radio" name="mode" id="mode-easy" value="easy">
+                        <label for="mode-easy">Easy to say</label>
+                    </div>
+                    <p id="mode-hint" class="hint">Easy to say uses letters only.</p>
+                </div>
+            </section>
+        </section>
+
+        <section id="history" class="workspace-section" aria-labelledby="history-title">
+            <div class="section-head">
                 <div>
-                    <p class="section-kicker">Controls</p>
-                    <h2>Generator Settings</h2>
+                    <h2 id="history-title">Password history</h2>
+                    <p>History stays in this browser. Select a password to reuse and copy it.</p>
+                </div>
+                <div class="toolbar" aria-label="History actions" role="group">
+                    <button type="button" id="export-csv" class="button button-outline">Export CSV</button>
+                    <button type="button" id="export-txt" class="button button-outline">Export TXT</button>
+                    <button type="button" id="clear-history" class="button button-outline button-danger">Clear history</button>
                 </div>
             </div>
-
-            <section class="control-block">
-                <div class="control-block-head">
-                    <span class="meta-label">Length</span>
-                    <strong id="length-readout">16 chars</strong>
-                </div>
-                <div class="length-input-container">
-                    <input type="range" id="length-slider" min="4" max="64" value="16">
-                    <input type="number" id="length-number" min="4" max="64" value="16" aria-label="Password length">
-                </div>
-                <span id="length-val" class="visually-hidden">16</span>
-            </section>
-
-            <section class="control-block">
-                <div class="control-block-head">
-                    <span class="meta-label" id="include-label">Character Mix</span>
-                    <span class="microcopy">Pick at least one set.</span>
-                </div>
-                <div class="options-grid" role="group" aria-labelledby="include-label">
-                    <label class="toggle-control">
-                        <span class="toggle-copy">
-                            <span class="toggle-title">Uppercase</span>
-                            <span class="toggle-text">A-Z</span>
-                        </span>
-                        <input type="checkbox" id="include-uppercase" checked>
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                    <label class="toggle-control">
-                        <span class="toggle-copy">
-                            <span class="toggle-title">Lowercase</span>
-                            <span class="toggle-text">a-z</span>
-                        </span>
-                        <input type="checkbox" id="include-lowercase" checked>
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                    <label class="toggle-control">
-                        <span class="toggle-copy">
-                            <span class="toggle-title">Numbers</span>
-                            <span class="toggle-text">0-9</span>
-                        </span>
-                        <input type="checkbox" id="include-numbers" checked>
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                    <label class="toggle-control">
-                        <span class="toggle-copy">
-                            <span class="toggle-title">Symbols</span>
-                            <span class="toggle-text">! @ #</span>
-                        </span>
-                        <input type="checkbox" id="include-symbols" checked>
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                    <label class="toggle-control toggle-control--wide">
-                        <span class="toggle-copy">
-                            <span class="toggle-title">Exclude Ambiguous</span>
-                            <span class="toggle-text">Removes O, 0, l, 1</span>
-                        </span>
-                        <input type="checkbox" id="exclude-ambiguous">
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                </div>
-            </section>
-
-            <section class="control-block">
-                <div class="control-block-head">
-                    <span class="meta-label" id="mode-label">Mode</span>
-                    <span class="microcopy">Easy mode disables numbers and symbols.</span>
-                </div>
-                <div class="mode-selector" role="group" aria-labelledby="mode-label">
-                    <input type="radio" name="mode" id="mode-all" value="all" checked>
-                    <label for="mode-all" class="radio-label">All chars</label>
-                    <input type="radio" name="mode" id="mode-easy" value="easy">
-                    <label for="mode-easy" class="radio-label">Easy to say</label>
-                </div>
-            </section>
-        </aside>
-
-        <section class="history-panel corner-frame">
-            <div class="history-header">
-                <div>
-                    <p class="section-kicker">Recent</p>
-                    <h2>History</h2>
-                </div>
-                <div class="export-actions">
-                    <button type="button" id="export-csv" class="sm-btn">CSV</button>
-                    <button type="button" id="export-txt" class="sm-btn">TXT</button>
-                    <button type="button" id="clear-history" class="sm-btn danger">Clear</button>
-                </div>
-            </div>
+            <p id="history-status" class="feedback history-feedback" role="status"></p>
             <ul id="history-list" class="history-list" aria-label="Password history"></ul>
         </section>
-    </section>
 
-    <section class="attack-lab corner-frame" aria-labelledby="attack-title">
-        <div class="attack-lab-shell">
-            <div class="attack-lab-head">
-                <div class="attack-lab-copy">
-                    <p class="section-kicker">Feature</p>
-                    <h2 id="attack-title">Attack Simulator</h2>
-                    <p class="attack-lab-text">Replay the original <code>passAttack</code> idea inside the site. The browser now enumerates exact-length candidates in a fixed order until it reaches the password you choose to test.</p>
+        <section id="simulator" class="workspace-section" aria-labelledby="attack-title">
+            <div class="section-head">
+                <div>
+                    <h2 id="attack-title">Attack simulator</h2>
+                    <p>See where a test password falls in a fixed search order for passwords of the same length.</p>
                 </div>
-
-                <aside class="attack-lab-note" aria-label="Simulator note">
-                    <span class="meta-label">Lab Note</span>
-                    <p>Browser-only demo. A Web Worker runs a deterministic brute-force simulation so the page stays responsive while the search advances.</p>
-                </aside>
             </div>
 
-            <div class="attack-grid">
-                <article class="attack-control-panel">
-                    <div class="panel-header panel-header--compact">
-                        <div>
-                            <p class="section-kicker">Controls</p>
-                            <h2>Target Setup</h2>
-                        </div>
-                        <span class="status-pill">Worker powered</span>
+            <div class="simulator-grid">
+                <section class="simulator-controls" aria-labelledby="target-title">
+                    <h3 id="target-title">Target setup</h3>
+                    <div class="target-field">
+                        <label for="attack-password-input">Password to test</label>
+                        <input type="text" id="attack-password-input" autocomplete="off" spellcheck="false"
+                            maxlength="64" placeholder="Type a test password" aria-describedby="attack-status">
+                        <button type="button" id="use-generated-btn" class="button button-outline">Use generated password</button>
                     </div>
 
-                    <div class="attack-field-group">
-                        <div class="attack-field-head">
-                            <label for="attack-password-input">Password to test</label>
-                            <button type="button" id="use-generated-btn" class="sm-btn">Use generated password</button>
-                        </div>
-                        <input
-                            type="text"
-                            id="attack-password-input"
-                            class="attack-input"
-                            autocomplete="off"
-                            spellcheck="false"
-                            maxlength="64"
-                            placeholder="Type a password or import the generated one"
-                            aria-label="Password to test in simulator"
-                        >
+                    <div class="toolbar">
+                        <button type="button" id="attack-start-btn" class="button button-primary">Start simulation</button>
+                        <button type="button" id="attack-stop-btn" class="button button-outline" disabled>Stop</button>
                     </div>
 
-                    <div class="attack-actions">
-                        <button type="button" id="attack-start-btn" class="primary-btn">Start simulation</button>
-                        <button type="button" id="attack-stop-btn" class="secondary-btn" disabled>Stop</button>
-                        <button type="button" id="attack-clear-log-btn" class="sm-btn">Clear log</button>
-                    </div>
+                    <p id="attack-status" class="attack-status" role="status">Ready to run.</p>
+                    <p class="hint simulator-note">A browser worker calculates the target position and advances the simulation in batches.</p>
+                </section>
 
-                    <p id="attack-status" class="attack-status">Ready. The worker enumerates fixed-order candidates for the exact password length. Short targets finish quickly; generated 16+ character passwords are still enormous search spaces.</p>
-
-                    <div class="attack-log-footnote">
-                        <span class="meta-label">Logging</span>
-                        <p>Writes one sample every 2,000,000 attempts, throttles metric updates, and keeps only the latest samples in the log.</p>
-                    </div>
-                </article>
-
-                <div class="attack-display-stack">
+                <div class="simulator-results">
                     <section class="attack-metrics" aria-label="Attack simulator metrics">
-                        <article class="attack-metric-card">
-                            <span class="meta-label">Current Guess</span>
-                            <strong id="attack-current-guess">-</strong>
-                        </article>
-                        <article class="attack-metric-card">
-                            <span class="meta-label">Attempts</span>
-                            <strong id="attack-attempt-count">0</strong>
-                        </article>
-                        <article class="attack-metric-card">
-                            <span class="meta-label">Elapsed</span>
-                            <strong id="attack-elapsed-time">0.000 s</strong>
-                        </article>
-                        <article class="attack-metric-card attack-metric-card--speed">
-                            <span class="meta-label">Speed</span>
-                            <strong id="attack-rate">0.00 / ms</strong>
-                            <span id="attack-rate-note" class="attack-metric-note">0 / second</span>
-                        </article>
+                        <dl>
+                            <div>
+                                <dt>Current candidate</dt>
+                                <dd id="attack-current-guess">-</dd>
+                            </div>
+                            <div>
+                                <dt>Simulated position</dt>
+                                <dd id="attack-attempt-count">0</dd>
+                            </div>
+                            <div>
+                                <dt>Elapsed time</dt>
+                                <dd id="attack-elapsed-time">0.000 s</dd>
+                            </div>
+                            <div>
+                                <dt>Simulated rate</dt>
+                                <dd id="attack-rate">0.00 / ms</dd>
+                                <dd id="attack-rate-note" class="rate-note">0 positions / second</dd>
+                            </div>
+                        </dl>
                     </section>
 
-                    <article class="attack-log-panel">
-                        <div class="attack-log-header">
+                    <section class="log-panel" aria-labelledby="log-title">
+                        <div class="log-header">
                             <div>
-                                <p class="section-kicker">Live Feed</p>
-                                <h3>Attempt Log</h3>
+                                <h3 id="log-title">Position log</h3>
+                                <p>One sample every 2,000,000 simulated positions.</p>
                             </div>
-                            <p>One sample every 2,000,000 attempts.</p>
+                            <button type="button" id="attack-clear-log-btn" class="button button-outline">Clear log</button>
                         </div>
-
-                        <div id="attack-log-output" class="attack-log-output" aria-live="polite">
-                            <p class="attack-log-placeholder">No attempts yet.</p>
+                        <div id="attack-log-output" class="attack-log-output" role="region" aria-label="Simulation log entries" tabindex="0">
+                            <p class="attack-log-placeholder">No samples yet.</p>
                         </div>
-                    </article>
+                    </section>
                 </div>
             </div>
-        </div>
-    </section>
-</main>
+        </section>
+    </main>
 
-<script src="js/script.js"></script>
+    <script src="js/password-history.js"></script>
+    <script src="js/script.js"></script>
 </body>
 </html>

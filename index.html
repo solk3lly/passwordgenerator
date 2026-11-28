@@ -190,25 +190,34 @@
             <div class="simulator-grid">
                 <section class="simulator-controls" aria-labelledby="target-title">
                     <h3 id="target-title">Target setup</h3>
-                    <div class="target-field">
-                        <label for="attack-password-input">Password to test</label>
-                        <input type="text" id="attack-password-input" autocomplete="off" spellcheck="false"
-                            maxlength="64" placeholder="Type a test password" aria-describedby="attack-status">
-                        <button type="button" id="use-generated-btn" class="button button-outline">Use generated password</button>
-                    </div>
+                    <form id="attack-form">
+                        <div class="target-field">
+                            <label for="attack-password-input">Password to test</label>
+                            <input type="text" id="attack-password-input" autocomplete="off" autocapitalize="off"
+                                spellcheck="false" placeholder="Type a test password"
+                                aria-describedby="attack-input-hint attack-status">
+                            <p id="attack-input-hint" class="hint">Use 1 to 64 characters. Choose from A-Z, a-z, 0-9 and the symbols <code id="attack-symbols"></code>.</p>
+                            <button type="button" id="use-generated-btn" class="button button-outline">Use generated password</button>
+                        </div>
 
-                    <div class="toolbar">
-                        <button type="button" id="attack-start-btn" class="button button-primary">Start simulation</button>
-                        <button type="button" id="attack-stop-btn" class="button button-outline" disabled>Stop</button>
-                    </div>
+                        <div class="toolbar">
+                            <button type="submit" id="attack-start-btn" class="button button-primary">Calculate position</button>
+                            <button type="button" id="attack-play-btn" class="button button-outline" disabled>Play simulation</button>
+                            <button type="button" id="attack-stop-btn" class="button button-outline" disabled>Stop</button>
+                        </div>
+                    </form>
 
-                    <p id="attack-status" class="attack-status" role="status">Ready to run.</p>
-                    <p class="hint simulator-note">A browser worker calculates the target position and advances the simulation in batches.</p>
+                    <p id="attack-status" class="attack-status" role="status">Ready to calculate.</p>
+                    <p class="hint simulator-note">Calculate the exact position first. Playback shows up to 20 sample positions.</p>
                 </section>
 
                 <div class="simulator-results">
                     <section class="attack-metrics" aria-label="Attack simulator metrics">
                         <dl>
+                            <div class="attack-target-metric">
+                                <dt>Exact target position</dt>
+                                <dd id="attack-target-position">-</dd>
+                            </div>
                             <div>
                                 <dt>Current candidate</dt>
                                 <dd id="attack-current-guess">-</dd>
@@ -222,7 +231,7 @@
                                 <dd id="attack-elapsed-time">0.000 s</dd>
                             </div>
                             <div>
-                                <dt>Simulated rate</dt>
+                                <dt>Average simulated rate</dt>
                                 <dd id="attack-rate">0.00 / ms</dd>
                                 <dd id="attack-rate-note" class="rate-note">0 positions / second</dd>
                             </div>
@@ -233,7 +242,7 @@
                         <div class="log-header">
                             <div>
                                 <h3 id="log-title">Position log</h3>
-                                <p>One sample every 2,000,000 simulated positions.</p>
+                                <p>Samples from the playback.</p>
                             </div>
                             <button type="button" id="attack-clear-log-btn" class="button button-outline">Clear log</button>
                         </div>
@@ -247,6 +256,7 @@
     </main>
 
     <script src="js/password-history.js"></script>
+    <script src="js/attack-simulator.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>

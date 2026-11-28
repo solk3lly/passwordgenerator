@@ -912,6 +912,11 @@ input {
     font-weight: 650;
 }
 
+.target-field code {
+    font-family: var(--font-code);
+    overflow-wrap: anywhere;
+}
+
 #attack-password-input {
     font-family: var(--font-code);
 }
@@ -962,6 +967,10 @@ input {
     border-inline-end: 1px solid var(--line);
     border-block-end: 1px solid var(--line);
     background: var(--plate);
+}
+
+.attack-metrics .attack-target-metric {
+    grid-column: 1 / -1;
 }
 
 .attack-metrics dt {

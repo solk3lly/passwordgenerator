@@ -20,7 +20,7 @@ Here is what is different now:
 - CSV and TXT export for that local history.
 - Accent theme buttons for quick visual changes.
 - A built-in attack simulator that can use a typed password or pull in the password you just generated.
-- A Web Worker that advances the simulation in batches to keep the page responsive.
+- A short optional simulation that samples the search order after calculating the exact position.
 
 ## Main features
 
@@ -45,10 +45,9 @@ It can:
 
 - Accept a manual password input.
 - Import the currently generated password with `Use generated password`.
-- Calculate the target's position in the fixed order for candidates of the same length, then advance the position counter in batches.
-- Show the current candidate, simulated position, elapsed time, and simulated positions advanced per second. The rate describes the simulation.
-- Log a sample every 2,000,000 simulated positions.
-- Stop the run at any time.
+- Calculate the exact position in the fixed order for candidates of the same length.
+- Play up to 20 samples and show the current candidate, simulated position, elapsed time, and average rate. The rate describes playback.
+- Stop playback at any time. The calculated position stays visible until you edit or import a password.
 
 ## How to use it
 
@@ -63,16 +62,15 @@ It can:
 
 ### Run the simulator
 
-1. Type a password into the simulator field, or click `Use generated password`.
-2. Click `Start simulation`.
-3. Watch the live metrics and sampled log entries update.
-4. Click `Stop` whenever you want to end the run.
+1. Type a test password of 1 to 64 characters, or click `Use generated password`.
+2. Click `Calculate position` to see the exact result.
+3. Click `Play simulation` to show sample positions. Click `Stop` to end playback or `Clear log` to remove the samples shown so far.
 
 ## Using it offline
 
-You can run the site offline on your own computer, but do not open `index.html` straight from `file://` if you want the simulator to work reliably. The attack simulator uses a Web Worker, and many browsers place extra limits on workers when a page is opened directly from the filesystem.
+Open `index.html` directly to use the generator and simulator offline. For one-click copying, serve the folder locally so the browser can grant clipboard access.
 
-The easy fix is to serve the folder locally:
+Use one of these options to serve the folder locally.
 
 ### Option 1: Python
 
@@ -104,7 +102,7 @@ One-click copy requires Clipboard API access, typically on HTTPS or loopback. If
 |   |-- copy-password.svg
 |   `-- one.svg
 |-- js/
-|   |-- attack-worker.js
+|   |-- attack-simulator.js
 |   |-- password-history.js
 |   `-- script.js
 |-- index.html
